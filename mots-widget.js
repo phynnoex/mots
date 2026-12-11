@@ -50,7 +50,51 @@ function genderKey(g) {
   return '';
 }
 
+// Lock Screen widgets are small and one-colour: iPhone tints them to match the clock.
+function buildLockScreen(word, family) {
+  const w = new ListWidget();
+  w.refreshAfterDate = new Date(Date.now() + 30 * 60 * 1000);
+  if (!word) {
+    const t = w.addText(family === 'accessoryCircular' ? 'Mots' : 'Mots: tap “Update widget”');
+    t.font = Font.systemFont(12);
+    w.url = MOTS_URL;
+    return w;
+  }
+  w.url = `scriptable:///run/${encodeURIComponent(Script.name())}?show=${encodeURIComponent(word.w)}`;
+  const gk = genderKey(word.g);
+  // "l'" hides the gender, so add it: l'été (m)
+  const head = `${word.art || ''}${word.w}${word.art === "l'" && gk ? ` (${gk === 'mf' ? 'm/f' : gk})` : ''}`;
+  const meaning = (word.d && word.d[0]) || '';
+
+  if (family === 'accessoryInline') {
+    w.addText(`${head} · ${meaning}`);
+    return w;
+  }
+  if (family === 'accessoryCircular') {
+    w.addAccessoryWidgetBackground = true;
+    w.addSpacer();
+    const t = w.addText(word.w);
+    t.font = Font.boldSystemFont(14);
+    t.minimumScaleFactor = 0.4;
+    t.lineLimit = 2;
+    t.centerAlignText();
+    w.addSpacer();
+    return w;
+  }
+  // accessoryRectangular: word on top, meaning underneath
+  const t1 = w.addText(head);
+  t1.font = new Font('Georgia-Bold', 17);
+  t1.lineLimit = 1;
+  t1.minimumScaleFactor = 0.6;
+  const t2 = w.addText(meaning);
+  t2.font = Font.systemFont(13);
+  t2.lineLimit = 2;
+  t2.textOpacity = 0.85;
+  return w;
+}
+
 function buildWidget(word, family) {
+  if (family && family.startsWith('accessory')) return buildLockScreen(word, family);
   const w = new ListWidget();
   const bg = new LinearGradient();
   bg.colors = [COLORS.bgTop, COLORS.bgBottom];
@@ -157,7 +201,7 @@ if (config.runsInWidget) {
   const data = loadData();
   if (incoming) {
     fm.writeString(dataPath, JSON.stringify(incoming));
-    await showAlert('Widget updated ✓', `${incoming.words.length} word${incoming.words.length === 1 ? '' : 's'} saved. Your Home Screen widget will show one at random.`);
+    await showAlert('Widget updated ✓', `${incoming.words.length} word${incoming.words.length === 1 ? '' : 's'} saved. Your widget will show one at random.`);
   } else if (params.show && data) {
     await showWord(data.words, params.show);
   } else if (params.import) {
