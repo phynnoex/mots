@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mots — Home Screen widget</title>
+<meta name="theme-color" content="#0e1018">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mots">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root { --bg:#0e1018; --panel:#171a24; --panel-2:#1e2230; --line:#2a2f40; --text:#eef0f6; --muted:#9aa1b5; --faint:#6b7287; --accent:#6f95ff; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body {
+    font: 16px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
+    padding: calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  }
+  .wrap { max-width: 560px; margin: 0 auto; }
+  a { color: var(--accent); text-decoration: none; }
+  .back { display: inline-block; margin-bottom: 10px; font-size: 16px; }
+  h1 { font-family: "New York", "Iowan Old Style", Georgia, serif; font-size: 28px; line-height: 1.2; margin: 0 0 6px; }
+  .lead { color: var(--muted); margin: 0 0 20px; }
+  ol.steps { list-style: none; counter-reset: s; margin: 0; padding: 0; }
+  ol.steps > li { counter-increment: s; position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px 16px 16px 58px; margin-bottom: 12px; }
+  ol.steps > li::before { content: counter(s); position: absolute; left: 16px; top: 15px; width: 28px; height: 28px; border-radius: 50%; background: rgba(111,149,255,.16); color: var(--accent); font-weight: 700; display: grid; place-items: center; font-size: 15px; }
+  ol.steps h2 { font-size: 17px; margin: 0 0 4px; }
+  ol.steps p, ol.steps ul { margin: 6px 0 0; color: var(--muted); }
+  ol.steps ul { padding-left: 18px; }
+  b { color: var(--text); }
+  .btn { display: flex; align-items: center; justify-content: center; width: 100%; height: 46px; margin-top: 12px; border: 0; border-radius: 12px; background: var(--accent); color: #0b0d14; font: inherit; font-weight: 600; cursor: pointer; }
+  .btn.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); }
+  details { margin-top: 10px; }
+  summary { color: var(--faint); font-size: 14px; cursor: pointer; }
+  pre { max-height: 220px; overflow: auto; background: #0b0d14; border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 11px; line-height: 1.45; color: var(--muted); white-space: pre; }
+  .note { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; color: var(--muted); font-size: 15px; margin-top: 18px; }
+  .done { color: #7fd6a0; font-size: 14px; min-height: 1.4em; margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="./">‹ Back to Mots</a>
+  <h1>Put a word on your Home Screen</h1>
+  <p class="lead">iPhone only allows App Store apps to add widgets, so Mots uses the free <b>Scriptable</b> app to show a random word from your history. You set it up once; it takes about 3 minutes.</p>
+
+  <ol class="steps">
+    <li>
+      <h2>Get Scriptable</h2>
+      <p>It’s free, from Simon Støvring, in the App Store.</p>
+      <a class="btn secondary" href="https://apps.apple.com/app/scriptable/id1405459188">Open in App Store</a>
+    </li>
+    <li>
+      <h2>Copy the widget script</h2>
+      <p>Tap the button, then open Scriptable:</p>
+      <ul>
+        <li>Tap <b>+</b> (top right) and paste into the empty script (tap the page, then <b>Paste</b>).</li>
+        <li>Tap the title at the top and rename it exactly <b>Mots Widget</b>.</li>
+        <li>Tap <b>Done</b>.</li>
+      </ul>
+      <button class="btn" id="copyScript" type="button">Copy widget script</button>
+      <p class="done" id="copied"></p>
+      <details><summary>Show the script</summary><pre id="code">Loading…</pre></details>
+    </li>
+    <li>
+      <h2>Send your words</h2>
+      <p>Back in Mots, tap <b>Update widget</b> (at the bottom). Allow it to open Scriptable. You’ll see <b>“Widget updated ✓”</b>.</p>
+      <p>Do this again whenever you’ve looked up new words. Mots tells you when the widget is out of date.</p>
+    </li>
+    <li>
+      <h2>Add the widget</h2>
+      <ul>
+        <li>Touch and hold an empty spot on your Home Screen until the icons jiggle.</li>
+        <li>Tap <b>Edit</b> (top left), then <b>Add Widget</b>, search <b>Scriptable</b>, choose the small or medium size and tap <b>Add Widget</b>.</li>
+        <li>Tap <b>Done</b>, then touch and hold the new widget → <b>Edit Widget</b>. Set <b>Script</b> to <b>Mots Widget</b> and <b>When Interacting</b> to <b>Run Script</b>.</li>
+      </ul>
+    </li>
+  </ol>
+
+  <div class="note">
+    <b>How often does it change?</b> The widget asks for a new word about every 30 minutes, but iPhone decides the exact moment to save battery, so sometimes it’s longer. Tap the widget to see the full meaning and hear it spoken.
+  </div>
+</div>
+<script>
+let script = '';
+fetch('mots-widget.js').then((r) => r.text()).then((t) => { script = t; document.getElementById('code').textContent = t; })
+  .catch(() => { document.getElementById('code').textContent = 'Couldn’t load the script. Check your connection and reload.'; });
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+  let ok = false; try { ok = document.execCommand('copy'); } catch {}
+  ta.remove(); return ok;
+}
+document.getElementById('copyScript').addEventListener('click', async () => {
+  const out = document.getElementById('copied');
+  if (!script) { out.textContent = 'Still loading — try again in a second.'; return; }
+  out.textContent = (await copyText(script)) ? 'Copied ✓ Now open Scriptable and paste it into a new script.' : 'Couldn’t copy. Open “Show the script”, select all of it and copy.';
+});
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>

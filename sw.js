@@ -1,9 +1,11 @@
 // Service worker: keeps the app itself available offline.
 // Dictionary lookups go straight to Wiktionary; saved words live in the page's own storage.
-const CACHE = 'mots-v1';
+const CACHE = 'mots-v2';
 const SHELL = [
   './',
   './index.html',
+  './widget.html',
+  './mots-widget.js',
   './manifest.webmanifest',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',

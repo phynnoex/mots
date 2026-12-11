@@ -166,6 +166,11 @@
   ul.history .del svg { width: 18px; height: 18px; }
   ul.history .del:active { color: var(--fem); }
 
+  .btn { width: 100%; height: 46px; border-radius: 12px; background: var(--accent); color: #0b0d14; font-weight: 600; font-size: 16px; }
+  .btn:active { opacity: .85; }
+  .btn:disabled { background: var(--panel-2); color: var(--faint); }
+  a.link { text-decoration: none; }
+
   .toast {
     position: fixed; left: 50%; bottom: calc(24px + var(--safe-bottom)); transform: translate(-50%, 20px);
     background: #2a3045; color: var(--text); padding: 10px 14px; border-radius: 12px; font-size: 14px;
@@ -217,6 +222,17 @@
     </div>
     <ul class="history" id="history"></ul>
     <p class="empty" id="histEmpty">Words you look up are saved here automatically, on this phone only.</p>
+  </section>
+
+  <section id="widgetSection">
+    <div class="label">
+      <h2>Home Screen widget</h2>
+      <div class="actions"><a class="link" href="widget.html">How to set up</a></div>
+    </div>
+    <div class="card">
+      <p class="empty" id="widgetStatus" style="margin:0 0 14px"></p>
+      <button class="btn" id="updateWidget" type="button">Update widget</button>
+    </div>
   </section>
 </main>
 
@@ -391,6 +407,7 @@ function renderHistory() {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>
       </button>
     </li>`).join('');
+  if (typeof renderWidgetStatus === 'function' && $('widgetStatus')) renderWidgetStatus();
 }
 
 $('history').addEventListener('click', (e) => {
@@ -614,6 +631,51 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
   const mins = settings.every || 0;
   if (Date.now() - hiddenAt > Math.max(mins, 0.5) * 60000) { pickWotm(); renderHistory(); }
+});
+
+/* ---------- Home Screen widget (through the free Scriptable app) ---------- */
+// iPhone only lets App Store apps put widgets on the Home Screen. Scriptable is one, and its
+// "Mots Widget" script shows a random saved word. This button hands the words over via the clipboard.
+const WIDGET_RUN_URL = 'scriptable:///run/Mots%20Widget?import=1';
+function widgetWords() {
+  return history.filter((h) => h.found && h.entries).map((h) => {
+    const g = mainGender(h);
+    const art = withArticle(h.word, g);
+    const defs = h.entries.flatMap((e) => e.defs.map((d) => d.text)).slice(0, 3);
+    return { w: h.word, art: art ? art[0] : '', g, p: h.entries[0].pos, d: defs };
+  });
+}
+function renderWidgetStatus() {
+  const words = widgetWords();
+  const synced = new Set(settings.widgetWords || []);
+  const missing = words.filter((x) => !synced.has(x.w)).length;
+  const removed = [...synced].filter((w) => !words.some((x) => x.w === w)).length;
+  let msg;
+  if (!words.length) msg = 'Look up a few words first. Then your Home Screen can show one of them at random.';
+  else if (!settings.widgetWords) msg = 'Show a random word from your history on your iPhone Home Screen, using the free <b>Scriptable</b> app. Set it up once, then tap <b>Update widget</b> whenever you’ve added words.';
+  else if (missing || removed) msg = `<b>${missing || removed} change${(missing || removed) === 1 ? '' : 's'}</b> not on your widget yet. Tap <b>Update widget</b> to send ${(missing || removed) === 1 ? 'it' : 'them'}.`;
+  else msg = `Your widget has all <b>${words.length}</b> word${words.length === 1 ? '' : 's'}. ✓`;
+  $('widgetStatus').innerHTML = msg;
+  $('updateWidget').disabled = !words.length;
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+  let ok = false; try { ok = document.execCommand('copy'); } catch {}
+  ta.remove();
+  return ok;
+}
+$('updateWidget').addEventListener('click', async () => {
+  const words = widgetWords();
+  if (!words.length) return;
+  const ok = await copyText(JSON.stringify({ type: 'mots-widget-v1', at: Date.now(), words }));
+  if (!ok) return toast('Couldn’t copy your words. Please try again.');
+  settings.widgetWords = words.map((x) => x.w); saveSettings();
+  renderWidgetStatus();
+  $('widgetStatus').innerHTML = `Copied ${words.length} word${words.length === 1 ? '' : 's'}. Opening Scriptable… If it doesn’t open, see <a class="link" href="widget.html">How to set up</a>.`;
+  location.href = WIDGET_RUN_URL;
 });
 
 /* ---------- Start ---------- */
