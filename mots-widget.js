@@ -51,14 +51,33 @@ function capsuleLabel(word) {
   return POS_LABEL[pos] || pos;
 }
 
-// Sizes per widget type: [word size, capsule text size, padding]
+// Per widget type: [largest word size the height allows, capsule text size, padding, usable width in points]
 const SIZES = {
-  accessoryRectangular: [26, 12, 0],
-  small: [30, 13, 16],
-  medium: [40, 14, 20],
-  large: [48, 16, 24],
-  extraLarge: [56, 18, 28],
+  accessoryRectangular: [40, 12, 0, 160],
+  small: [64, 13, 16, 126],
+  medium: [80, 14, 20, 300],
+  large: [96, 16, 24, 300],
+  extraLarge: [110, 18, 28, 640],
 };
+
+// Rough width of a word in the iPhone system font, in "em" (1 = the font size).
+function wordWidthEm(text) {
+  let em = 0;
+  for (const ch of text) {
+    if ("iljI'.,:;!|".includes(ch)) em += 0.25;
+    else if ('tfr-'.includes(ch)) em += 0.36;
+    else if (' '.includes(ch)) em += 0.26;
+    else if ('mwMWœŒæÆ'.includes(ch)) em += 0.86;
+    else if (ch === ch.toUpperCase() && ch !== ch.toLowerCase()) em += 0.66;
+    else em += 0.56;
+  }
+  return Math.max(em, 0.5);
+}
+
+// Biggest size that fits: short words grow up to the height limit, long words shrink to fit the width.
+function fitWordSize(text, maxSize, width) {
+  return Math.max(10, Math.min(maxSize, Math.floor(width / wordWidthEm(text))));
+}
 
 function addCapsule(parent, label, textSize) {
   const row = parent.addStack();
@@ -92,17 +111,18 @@ function buildWidget(word, family) {
   if (family === 'accessoryCircular') {
     w.addAccessoryWidgetBackground = true;
     w.addSpacer();
-    const t = w.addText(word ? word.w : 'Mots');
-    t.font = Font.mediumSystemFont(14);
+    const text = word ? word.w : 'Mots';
+    const t = w.addText(text);
+    t.font = Font.mediumSystemFont(fitWordSize(text, 26, 58));
     t.textColor = WHITE;
-    t.minimumScaleFactor = 0.4;
-    t.lineLimit = 2;
+    t.minimumScaleFactor = 0.3;
+    t.lineLimit = 1;
     t.centerAlignText();
     w.addSpacer();
     return w;
   }
 
-  const [wordSize, capSize, pad] = SIZES[family] || SIZES.medium;
+  const [maxSize, capSize, pad, width] = SIZES[family] || SIZES.medium;
   if (!family || !family.startsWith('accessory')) {
     // Home Screen: plain dark background; iPhone's Clear/Tinted styles turn it see-through.
     w.backgroundColor = new Color('#000000', 0.9);
@@ -117,12 +137,14 @@ function buildWidget(word, family) {
     w.addSpacer();
     return w;
   }
+  const wordSize = fitWordSize(word.w, maxSize, width);
   const t = w.addText(word.w);
   t.font = Font.systemFont(wordSize);
   t.textColor = WHITE;
   t.lineLimit = 1;
-  t.minimumScaleFactor = 0.4;
-  w.addSpacer(Math.round(wordSize * 0.18));
+  // Safety net: if the estimate is a little too big for this phone, iOS shrinks it to fit.
+  t.minimumScaleFactor = 0.5;
+  w.addSpacer(family === 'accessoryRectangular' ? 1 : Math.round(wordSize * 0.12));
   const label = capsuleLabel(word);
   if (label) addCapsule(w, label, capSize);
   w.addSpacer();
