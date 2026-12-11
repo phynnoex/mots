@@ -1,5 +1,6 @@
 // Mots Widget — for the free Scriptable app (iPhone).
-// Shows a random word from your Mots history on the Home Screen.
+// Shows a random French word from your Mots history, with its gender in a capsule underneath.
+// Works on the Lock Screen and the Home Screen.
 // Name this script exactly: Mots Widget
 // Words arrive from Mots: open Mots and tap "Update widget".
 
@@ -9,17 +10,10 @@ const fm = FileManager.local();
 const dataPath = fm.joinPath(fm.documentsDirectory(), 'mots-words.json');
 const lastPath = fm.joinPath(fm.documentsDirectory(), 'mots-last.txt');
 
-const COLORS = {
-  bgTop: new Color('#1d2440'),
-  bgBottom: new Color('#0e1018'),
-  text: new Color('#eef0f6'),
-  muted: new Color('#9aa1b5'),
-  faint: new Color('#6b7287'),
-  m: new Color('#6f95ff'),
-  f: new Color('#ff7a86'),
-  mf: new Color('#c69cff'),
-};
-const GENDER = { m: 'masc.', f: 'fem.', mf: 'm/f' };
+const WHITE = Color.white();
+// Capsule label: gender for nouns, otherwise the word type (verb, adj…)
+const GENDER_LABEL = { m: 'masc', f: 'fem', mf: 'm/f' };
+const POS_LABEL = { verb: 'verb', adjective: 'adj', adverb: 'adv', pronoun: 'pron', preposition: 'prep', conjunction: 'conj', interjection: 'interj', determiner: 'det', article: 'art', numeral: 'num', phrase: 'phrase', 'proper noun': 'name', noun: 'noun' };
 
 function loadData() {
   if (!fm.fileExists(dataPath)) return null;
@@ -34,7 +28,7 @@ function readClipboardData() {
 }
 
 function pickWord(words) {
-  if (!words.length) return null;
+  if (!words || !words.length) return null;
   const last = fm.fileExists(lastPath) ? fm.readString(lastPath) : '';
   const pool = words.length > 1 ? words.filter((x) => x.w !== last) : words;
   const word = pool[Math.floor(Math.random() * pool.length)];
@@ -50,123 +44,88 @@ function genderKey(g) {
   return '';
 }
 
-// Lock Screen widgets are small and one-colour: iPhone tints them to match the clock.
-function buildLockScreen(word, family) {
-  const w = new ListWidget();
-  w.refreshAfterDate = new Date(Date.now() + 30 * 60 * 1000);
-  if (!word) {
-    const t = w.addText(family === 'accessoryCircular' ? 'Mots' : 'Mots: tap “Update widget”');
-    t.font = Font.systemFont(12);
-    w.url = MOTS_URL;
-    return w;
-  }
-  w.url = `scriptable:///run/${encodeURIComponent(Script.name())}?show=${encodeURIComponent(word.w)}`;
+function capsuleLabel(word) {
   const gk = genderKey(word.g);
-  // "l'" hides the gender, so add it: l'été (m)
-  const head = `${word.art || ''}${word.w}${word.art === "l'" && gk ? ` (${gk === 'mf' ? 'm/f' : gk})` : ''}`;
-  const meaning = (word.d && word.d[0]) || '';
+  if (gk) return GENDER_LABEL[gk];
+  const pos = (word.p || '').toLowerCase();
+  return POS_LABEL[pos] || pos;
+}
 
+// Sizes per widget type: [word size, capsule text size, padding]
+const SIZES = {
+  accessoryRectangular: [26, 12, 0],
+  small: [30, 13, 16],
+  medium: [40, 14, 20],
+  large: [48, 16, 24],
+  extraLarge: [56, 18, 28],
+};
+
+function addCapsule(parent, label, textSize) {
+  const row = parent.addStack();
+  row.layoutHorizontally();
+  const cap = row.addStack();
+  cap.setPadding(Math.round(textSize * 0.2), Math.round(textSize * 0.75), Math.round(textSize * 0.25), Math.round(textSize * 0.75));
+  cap.cornerRadius = Math.round(textSize);
+  cap.backgroundColor = new Color('#ffffff', 0.32);
+  const t = cap.addText(label);
+  t.font = Font.systemFont(textSize);
+  t.textColor = WHITE;
+  t.lineLimit = 1;
+  row.addSpacer();
+}
+
+function buildWidget(word, family) {
+  const w = new ListWidget();
+  // iOS decides the exact moment; this asks for a new word roughly every 30 minutes.
+  w.refreshAfterDate = new Date(Date.now() + 30 * 60 * 1000);
+  w.url = word
+    ? `scriptable:///run/${encodeURIComponent(Script.name())}?show=${encodeURIComponent(word.w)}`
+    : MOTS_URL;
+
+  // One line above the clock on the Lock Screen
   if (family === 'accessoryInline') {
-    w.addText(`${head} · ${meaning}`);
+    w.addText(word ? `${word.w} · ${capsuleLabel(word)}` : 'Mots: tap Update widget');
     return w;
   }
+
+  // Small circle on the Lock Screen: just the word
   if (family === 'accessoryCircular') {
     w.addAccessoryWidgetBackground = true;
     w.addSpacer();
-    const t = w.addText(word.w);
-    t.font = Font.boldSystemFont(14);
+    const t = w.addText(word ? word.w : 'Mots');
+    t.font = Font.mediumSystemFont(14);
+    t.textColor = WHITE;
     t.minimumScaleFactor = 0.4;
     t.lineLimit = 2;
     t.centerAlignText();
     w.addSpacer();
     return w;
   }
-  // accessoryRectangular: word on top, meaning underneath
-  const t1 = w.addText(head);
-  t1.font = new Font('Georgia-Bold', 17);
-  t1.lineLimit = 1;
-  t1.minimumScaleFactor = 0.6;
-  const t2 = w.addText(meaning);
-  t2.font = Font.systemFont(13);
-  t2.lineLimit = 2;
-  t2.textOpacity = 0.85;
-  return w;
-}
 
-function buildWidget(word, family) {
-  if (family && family.startsWith('accessory')) return buildLockScreen(word, family);
-  const w = new ListWidget();
-  const bg = new LinearGradient();
-  bg.colors = [COLORS.bgTop, COLORS.bgBottom];
-  bg.locations = [0, 1];
-  bg.startPoint = new Point(0, 0);
-  bg.endPoint = new Point(1, 1);
-  w.backgroundGradient = bg;
-  const small = family === 'small';
-  w.setPadding(small ? 14 : 16, 16, small ? 14 : 16, 16);
-  // iOS decides the exact moment; this asks for a new word roughly every 30 minutes.
-  w.refreshAfterDate = new Date(Date.now() + 30 * 60 * 1000);
-
-  // Header: MOTS · part of speech · gender
-  const head = w.addStack();
-  head.layoutHorizontally();
-  head.centerAlignContent();
-  const brand = head.addText('MOTS');
-  brand.font = Font.semiboldSystemFont(10);
-  brand.textColor = COLORS.faint;
-  if (word && word.p && !small) {
-    head.addSpacer(6);
-    const pos = head.addText(word.p.toLowerCase());
-    pos.font = Font.systemFont(10);
-    pos.textColor = COLORS.faint;
-  }
-  head.addSpacer();
-  const gk = word ? genderKey(word.g) : '';
-  if (gk) {
-    const tag = head.addStack();
-    tag.setPadding(2, 6, 2, 6);
-    tag.cornerRadius = 8;
-    tag.backgroundColor = new Color({ m: '#6f95ff', f: '#ff7a86', mf: '#c69cff' }[gk], 0.18);
-    const t = tag.addText(GENDER[gk]);
-    t.font = Font.semiboldSystemFont(10);
-    t.textColor = COLORS[gk];
+  const [wordSize, capSize, pad] = SIZES[family] || SIZES.medium;
+  if (!family || !family.startsWith('accessory')) {
+    // Home Screen: plain dark background; iPhone's Clear/Tinted styles turn it see-through.
+    w.backgroundColor = new Color('#000000', 0.9);
+    w.setPadding(pad, pad + 2, pad, pad);
   }
 
   w.addSpacer();
-
   if (!word) {
     const t = w.addText('Open Mots and tap “Update widget”.');
-    t.font = Font.mediumSystemFont(14);
-    t.textColor = COLORS.muted;
-    w.url = MOTS_URL;
+    t.font = Font.systemFont(capSize + 1);
+    t.textColor = WHITE;
     w.addSpacer();
     return w;
   }
-
-  const line = w.addStack();
-  line.layoutHorizontally();
-  line.bottomAlignContent();
-  if (word.art) {
-    const a = line.addText(word.art);
-    a.font = new Font('Georgia', small ? 18 : 22);
-    a.textColor = COLORS.faint;
-    a.lineLimit = 1;
-  }
-  const big = line.addText(word.w);
-  big.font = new Font('Georgia-Bold', small ? 24 : 30);
-  big.textColor = COLORS.text;
-  big.lineLimit = 1;
-  big.minimumScaleFactor = 0.5;
-
-  w.addSpacer(4);
-  const meaning = w.addText((word.d && word.d[0]) || '');
-  meaning.font = Font.systemFont(small ? 12 : 14);
-  meaning.textColor = COLORS.muted;
-  meaning.lineLimit = small ? 3 : 2;
-
+  const t = w.addText(word.w);
+  t.font = Font.systemFont(wordSize);
+  t.textColor = WHITE;
+  t.lineLimit = 1;
+  t.minimumScaleFactor = 0.4;
+  w.addSpacer(Math.round(wordSize * 0.18));
+  const label = capsuleLabel(word);
+  if (label) addCapsule(w, label, capSize);
   w.addSpacer();
-  // Tapping the widget opens this script, which shows the full meaning.
-  w.url = `scriptable:///run/${encodeURIComponent(Script.name())}?show=${encodeURIComponent(word.w)}`;
   return w;
 }
 
@@ -182,12 +141,11 @@ async function showWord(words, name) {
   const word = words.find((x) => x.w === name);
   if (!word) return;
   const head = `${word.art || ''}${word.w}`;
-  const bits = [word.p, word.g && GENDER[genderKey(word.g)]].filter(Boolean).join(' · ');
+  const gk = genderKey(word.g);
+  const bits = [word.p, gk && { m: 'masculine', f: 'feminine', mf: 'masc. or fem.' }[gk]].filter(Boolean).join(' · ');
   const defs = (word.d || []).map((d, i) => `${i + 1}. ${d}`).join('\n');
   const choice = await showAlert(head, `${bits}\n\n${defs}`, ['Hear it', 'Done']);
-  if (choice === 0) {
-    Speech.speak(head);
-  }
+  if (choice === 0) Speech.speak(head);
 }
 
 // ---------- Run ----------
@@ -208,8 +166,8 @@ if (config.runsInWidget) {
     await showAlert('Nothing to import', 'In Mots, tap “Update widget” again, then come back here.');
   } else {
     // Run by hand in Scriptable: preview the widget.
-    const preview = buildWidget(data ? pickWord(data.words) : null, 'medium');
-    await preview.presentMedium();
+    const preview = buildWidget(data ? pickWord(data.words) : null, 'small');
+    await preview.presentSmall();
   }
 }
 Script.complete();
