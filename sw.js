@@ -1,11 +1,13 @@
 // Service worker: keeps the app itself available offline.
 // Dictionary lookups go straight to Wiktionary; saved words live in the page's own storage.
-const CACHE = 'mots-v4';
+// Network first: when online you always get the newest version; the saved copy is only for offline.
+const CACHE = 'mots-v5';
 const SHELL = [
   './',
   './index.html',
   './widget.html',
   './mots-widget.js',
+  './mots-widget-loader.js',
   './manifest.webmanifest',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
@@ -15,7 +17,11 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE)
+      .then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (e) => {
@@ -32,24 +38,17 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // dictionary requests: let the network handle them
 
-  // Stale-while-revalidate: answer from cache at once, refresh the cache in the background.
-  e.respondWith(
-    caches.open(CACHE).then(async (cache) => {
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    try {
+      const res = await fetch(req, { cache: 'no-cache' });
+      if (res && res.ok && !url.search) cache.put(req, res.clone());
+      return res;
+    } catch (err) {
       const cached = await cache.match(req, { ignoreSearch: true });
-      const network = fetch(req)
-        .then((res) => {
-          if (res && res.ok) cache.put(req, res.clone());
-          return res;
-        })
-        .catch(() => null);
-      if (cached) {
-        e.waitUntil(network);
-        return cached;
-      }
-      const res = await network;
-      if (res) return res;
+      if (cached) return cached;
       if (req.mode === 'navigate') return cache.match('./index.html');
       return new Response('', { status: 504 });
-    })
-  );
+    }
+  })());
 });

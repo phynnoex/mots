@@ -58,7 +58,7 @@
       <h2>Copy the widget script</h2>
       <p>Tap the button, then open Scriptable:</p>
       <ul>
-        <li>Tap <b>+</b> (top right) and paste into the empty script (tap the page, then <b>Paste</b>).</li>
+        <li>Tap <b>+</b> (top right) and paste into the empty script (tap the page, then <b>Paste</b>). Already have <b>Mots Widget</b>? Open it, tap the text, <b>Select All</b>, then <b>Paste</b> to replace it.</li>
         <li>Tap the title at the top and rename it exactly <b>Mots Widget</b>.</li>
         <li>Tap <b>Done</b>.</li>
       </ul>
@@ -94,7 +94,7 @@
 </div>
 <script>
 let script = '';
-fetch('mots-widget.js').then((r) => r.text()).then((t) => { script = t; document.getElementById('code').textContent = t; })
+fetch('mots-widget-loader.js?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => { script = t; document.getElementById('code').textContent = t; })
   .catch(() => { document.getElementById('code').textContent = 'Couldn’t load the script. Check your connection and reload.'; });
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch {}
@@ -107,9 +107,13 @@ async function copyText(text) {
 document.getElementById('copyScript').addEventListener('click', async () => {
   const out = document.getElementById('copied');
   if (!script) { out.textContent = 'Still loading — try again in a second.'; return; }
-  out.textContent = (await copyText(script)) ? 'Copied ✓ Now open Scriptable and paste it into a new script.' : 'Couldn’t copy. Open “Show the script”, select all of it and copy.';
+  out.textContent = (await copyText(script)) ? 'Copied ✓ Now open Scriptable and paste it. This is the last time you need to: it keeps itself up to date.' : 'Couldn’t copy. Open “Show the script”, select all of it and copy.';
 });
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) location.reload(); });
+}
 </script>
 </body>
 </html>
